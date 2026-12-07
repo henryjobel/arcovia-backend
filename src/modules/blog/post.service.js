@@ -1,7 +1,7 @@
 import { Post } from './post.model.js';
 import { Category } from '../taxonomy/category.model.js';
 import { BaseRepository } from '../../core/repositories/BaseRepository.js';
-import { NotFoundError, ConflictError } from '../../core/errors/AppError.js';
+import { NotFoundError, ConflictError, BusinessRuleError } from '../../core/errors/AppError.js';
 import { uniqueSlug } from '../../core/utils/slugify.js';
 import { sanitizeRichHtml } from '../../core/utils/sanitizeHtml.js';
 
@@ -88,6 +88,9 @@ export const duplicatePost = async (id, actorId) => {
 
 export const publishPost = async (id) => {
   const post = await repo.findByIdOrFail(id);
+  if (!post.title?.trim() || !post.contentHtml?.replace(/<[^>]*>/g, ' ').trim()) {
+    throw new BusinessRuleError('Add a title and article content before publishing');
+  }
   post.status = 'published';
   post.publishedAt = post.publishedAt || new Date();
   post.scheduledAt = undefined;
