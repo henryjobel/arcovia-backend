@@ -8,7 +8,7 @@ export const SETTINGS_DEFAULTS = {
     isPublic: true,
     values: {
       siteName: { en: 'Arcovia Studio' },
-      tagline: { en: 'Creative Digital Agency' },
+      tagline: { en: 'Interior Design Studio in Narayanganj' },
       defaultLanguage: 'en',
       timezone: 'Asia/Dhaka',
       dateFormat: 'DD MMM YYYY',
@@ -37,7 +37,7 @@ export const SETTINGS_DEFAULTS = {
       phone: '',
       whatsapp: '',
       messenger: '',
-      address: { en: '' },
+      address: { en: 'Chasara, Narayanganj, Bangladesh' },
       googleMap: { embedUrl: '', lat: null, lng: null },
       businessHours: [
         { day: 'Sunday', open: '10:00', close: '18:00', closed: false },
@@ -69,9 +69,9 @@ export const SETTINGS_DEFAULTS = {
     isPublic: true,
     values: {
       titleTemplate: '%s — Arcovia Studio',
-      metaTitle: { en: 'Arcovia Studio — Creative Digital Agency' },
-      metaDescription: { en: '' },
-      keywords: [],
+      metaTitle: { en: 'Arcovia Studio — Best Interior Design Company in Narayanganj' },
+      metaDescription: { en: 'Arcovia Studio is an interior design company in Narayanganj (Chasara) designing premium homes, offices and commercial spaces across Narayanganj and Dhaka. Turnkey design and execution.' },
+      keywords: ['interior design Narayanganj','best interior design company in Narayanganj','interior designer Chasara','home interior design Narayanganj','office interior design Bangladesh','Arcovia Studio'],
       ogDefaultImage: null,
       robots: { index: true, follow: true },
       twitterHandle: '',
@@ -141,7 +141,7 @@ export const SETTINGS_DEFAULTS = {
   robotsTxt: {
     isPublic: true,
     values: {
-      content: 'User-agent: *\nAllow: /\n',
+      content: 'User-agent: *\nAllow: /\nDisallow: /admin\n\nSitemap: https://arcoviastudio.com/sitemap.xml\n',
     },
   },
 };

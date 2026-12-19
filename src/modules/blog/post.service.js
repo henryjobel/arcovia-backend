@@ -24,17 +24,45 @@ export const listPosts = (query) =>
 
 export const getPost = (id) => repo.findByIdOrFail(id, { populate: [{ path: 'categories', select: 'name slug' }] });
 
+const assertPublishable = (post) => {
+  if (!post.title?.trim() || !post.contentHtml?.replace(/<[^>]*>/g, ' ').trim()) {
+    throw new BusinessRuleError('Add a title and article content before publishing');
+  }
+};
+
+// Apply status transition side-effects (publishedAt / scheduledAt).
+const applyStatus = (post, status, scheduledAt) => {
+  if (status === 'published') {
+    assertPublishable(post);
+    post.status = 'published';
+    post.publishedAt = post.publishedAt || new Date();
+    post.scheduledAt = undefined;
+  } else if (status === 'scheduled') {
+    const when = scheduledAt ? new Date(scheduledAt) : post.scheduledAt;
+    if (!when || Number.isNaN(when.getTime())) throw new BusinessRuleError('Pick a valid date/time to schedule this post');
+    assertPublishable(post);
+    post.status = 'scheduled';
+    post.scheduledAt = when;
+  } else if (status === 'draft') {
+    post.status = 'draft';
+    post.scheduledAt = undefined;
+  }
+};
+
 export const createPost = async (data, actorId) => {
   const slug = data.slug || (await uniqueSlug(Post, data.title));
   if (data.slug && (await Post.exists({ slug: data.slug }))) throw new ConflictError('A post with this slug already exists');
-  return Post.create({
-    title: data.title,
-    slug,
-    author: actorId,
-    status: 'draft',
-    createdBy: actorId,
-    updatedBy: actorId,
+  const contentHtml = data.contentHtml !== undefined ? sanitizeRichHtml(data.contentHtml) : undefined;
+  const post = new Post({
+    title: data.title, slug, excerpt: data.excerpt, contentHtml,
+    featuredImage: data.featuredImage, categories: data.categories, tags: data.tags,
+    isFeatured: data.isFeatured, seo: data.seo,
+    readingTimeMinutes: contentHtml ? computeReadingTime(contentHtml) : undefined,
+    author: actorId, status: 'draft', createdBy: actorId, updatedBy: actorId,
   });
+  if (data.status) applyStatus(post, data.status, data.scheduledAt);
+  await post.save();
+  return post;
 };
 
 export const updatePost = async (id, patch, actorId) => {
@@ -55,6 +83,8 @@ export const updatePost = async (id, patch, actorId) => {
   if (patch.tags !== undefined) post.tags = patch.tags;
   if (patch.isFeatured !== undefined) post.isFeatured = patch.isFeatured;
   if (patch.seo !== undefined) post.seo = patch.seo;
+  if (patch.status !== undefined) applyStatus(post, patch.status, patch.scheduledAt);
+  else if (patch.scheduledAt !== undefined && post.status === 'scheduled') applyStatus(post, 'scheduled', patch.scheduledAt);
   post.updatedBy = actorId;
   await post.save();
   return post;
@@ -88,12 +118,7 @@ export const duplicatePost = async (id, actorId) => {
 
 export const publishPost = async (id) => {
   const post = await repo.findByIdOrFail(id);
-  if (!post.title?.trim() || !post.contentHtml?.replace(/<[^>]*>/g, ' ').trim()) {
-    throw new BusinessRuleError('Add a title and article content before publishing');
-  }
-  post.status = 'published';
-  post.publishedAt = post.publishedAt || new Date();
-  post.scheduledAt = undefined;
+  applyStatus(post, 'published');
   await post.save();
   return post;
 };

@@ -73,3 +73,52 @@ export const updateSeoTarget = async (kind, id, seo, actorId) => {
   await item.save();
   return item;
 };
+
+/* ── Public sitemap / robots / local-business schema (Narayanganj local SEO) ── */
+
+export const SITE_URL = (process.env.SITE_URL || 'https://arcoviastudio.com').replace(/\/$/, '');
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const iso = (d) => (d ? new Date(d).toISOString() : new Date().toISOString());
+
+export const buildSitemapXml = async (siteUrl = SITE_URL) => {
+  const now = new Date();
+  const [pages, posts, entries] = await Promise.all([
+    Page.find({ deletedAt: null, status: 'published' }).select('slug systemKey seo updatedAt').lean(),
+    Post.find({ deletedAt: null, $or: [{ status: 'published' }, { status: 'scheduled', scheduledAt: { $lte: now } }] })
+      .select('slug seo updatedAt publishedAt').sort('-publishedAt').lean(),
+    Entry.find({ deletedAt: null, status: 'published', slug: { $type: 'string' } }).select('slug typeKey seo updatedAt').lean(),
+  ]);
+  const urls = [];
+  const add = (path, item, priority, changefreq) => {
+    if (item?.seo?.sitemap?.include === false || item?.seo?.robots?.index === false) return;
+    urls.push({ loc: `${siteUrl}${path}`, lastmod: iso(item?.updatedAt || item?.publishedAt),
+      priority: item?.seo?.sitemap?.priority ?? priority, changefreq: item?.seo?.sitemap?.changefreq || changefreq });
+  };
+  // Core routes always present even before pages are seeded/published.
+  for (const [path, pr] of [['/', 1], ['/services', .9], ['/portfolio', .9], ['/about', .8], ['/blog', .8], ['/contact', .8], ['/process', .7], ['/testimonials', .6]])
+    if (!urls.some((u) => u.loc === siteUrl + path)) urls.push({ loc: siteUrl + path, lastmod: iso(), priority: pr, changefreq: 'weekly' });
+  pages.forEach((p) => add(PAGE_ROUTES[p.systemKey] || `/${p.slug}`, p, p.systemKey === 'home' ? 1 : .8, 'weekly'));
+  posts.forEach((p) => add(`/blog/${p.slug}`, p, .7, 'monthly'));
+  entries.forEach((e) => add(entryPath(e), e, .8, 'monthly'));
+  const seen = new Set();
+  const body = urls.filter((u) => !seen.has(u.loc) && seen.add(u.loc))
+    .map((u) => `  <url><loc>${esc(u.loc)}</loc><lastmod>${u.lastmod}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`;
+};
+
+export const buildRobotsTxt = (siteUrl = SITE_URL) =>
+  `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${siteUrl}/sitemap.xml\n`;
+
+// JSON-LD for the frontend <head>: interior-design LocalBusiness in Narayanganj.
+export const localBusinessJsonLd = (siteUrl = SITE_URL) => ({
+  '@context': 'https://schema.org',
+  '@type': 'InteriorDesign',
+  name: 'Arcovia Studio',
+  description: 'Interior design studio in Narayanganj, Bangladesh — residential and commercial interiors, turnkey execution from Chasara.',
+  url: siteUrl,
+  email: 'hello@arcoviastudio.com',
+  address: { '@type': 'PostalAddress', addressLocality: 'Chasara, Narayanganj', addressRegion: 'Dhaka Division', addressCountry: 'BD' },
+  areaServed: ['Narayanganj', 'Chasara', 'Fatullah', 'Siddhirganj', 'Dhaka'],
+  openingHours: 'Sa-Th 10:00-18:00',
+  priceRange: '৳৳',
+});

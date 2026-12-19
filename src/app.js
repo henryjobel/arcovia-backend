@@ -13,6 +13,7 @@ import { dbStatus } from './config/db.js';
 import { redisPing } from './config/redis.js';
 import { flattenedApiCatalog, renderStatusDashboard } from './core/utils/statusDashboard.js';
 import routes from './routes/index.js';
+import { buildSitemapXml, buildRobotsTxt, localBusinessJsonLd } from './modules/seo/seo.service.js';
 
 const app = express();
 const allowAnyOrigin = Boolean(process.env.VERCEL) || env.CORS_ORIGINS === '*';
@@ -75,6 +76,11 @@ app.get('/api/v1/health', async (req, res) => {
     },
   });
 });
+
+/* SEO: sitemap + robots + LocalBusiness JSON-LD (frontend should proxy/serve these at site root) */
+app.get('/sitemap.xml', async (req, res, next) => { try { res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(await buildSitemapXml()); } catch (e) { next(e); } });
+app.get('/robots.txt', (req, res) => res.type('text/plain').send(buildRobotsTxt()));
+app.get('/api/v1/public/local-business.jsonld', (req, res) => res.type('application/ld+json').json(localBusinessJsonLd()));
 
 /* api v1 */
 app.use('/api/v1', routes);
